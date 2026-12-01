@@ -97,10 +97,10 @@ td.names{white-space:normal;text-align:start;min-width:190px}
 <script>
 const GN={'السادس':6,'السابع':7,'الثامن':8,'التاسع':9},NUM=/^[\d٠-٩۰-۹.\s]+$/;
 const DEFG=()=>({grades:[['g1','السادس',9],['g2','السابع',8],['g3','الثامن',8],['g4','التاسع',8]].map(a=>({id:a[0],name:a[1],count:a[2]})),locked:false});
-let db=1,ready=false,isAdmin=false,canW=true,online=-1,sig='',CFG=null,STU={},ABS={},unsubA=null,T='entry',G=null,K=null,D=td(),pend='',msg='',IMP=null,IS='all',dirty=0,conf={},SEL=new Set(),SM=0,LK=null;
+let STK='',db=1,ready=false,isAdmin=false,canW=true,online=-1,sig='',CFG=null,STU={},ABS={},unsubA=null,T='entry',G=null,K=null,D=td(),pend='',msg='',IMP=null,IS='all',dirty=0,conf={},SEL=new Set(),SM=0,LK=null;
 
 /* ===== طبقة التخزين: Google Sheets (عبر Apps Script) أو وضع محلي ===== */
-const APP_V='2.5.2 • 2026-11-28';
+const APP_V='2.5.3 • 2026-12-01';
 let NEWV='';
 const DEF_URL='https://script.google.com/macros/s/AKfycbzrdJE30ZjM-V92FiWHSpmxfMC7PQyEYYmo7vFatNYbPoS2Y15E7Wf6kUHAbLfGyPhPYg/exec',DEF_TOKEN='';/* يمكنك وضع رابط التطبيق والرمز هنا ليعمل الملف مباشرة لكل المعلمين */
 const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSS=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -236,8 +236,8 @@ function gnm(id){const g=cfg().grades.find(x=>x.id==id);return g?g.name:''}
 function wr(id,ref,get){const q=WQ[id]=WQ[id]||{b:0,d:0};q.d=1;if(q.b)return;q.b=1;(async()=>{try{while(q.d){q.d=0;await ref.set(get())}}catch(e){q.d=0;sig='';setTimeout(pull,300);msg=e&&e.code=='grade'?'تعذر الحفظ: هذا الصف خارج صلاحيتك':e&&e.code=='locked'?'تعذر الحفظ: الرصد مقفل (جمعة/سبت أو دوام مقفل). راجع المدير':e&&e.code=='admin'?'تعذر الحفظ: لا تملك صلاحية المدير (راجع تبويب الربط)':e&&e.code=='auth'?'تعذر الحفظ: رمز الدخول غير صحيح':e&&e.code=='busy'?'الخادم مشغول الآن، أعد الضغط بعد لحظات':'تعذر الحفظ، تحقق من الاتصال'}q.b=0;R()})()}
 function mut(f){if(!CFG)CFG=DEFG();f(CFG);wr('cfg',{set:v=>put({action:'set',key:'config',value:v})},()=>CFG);R()}
 function sw(k){wr('s'+k,{set:v=>put({action:'set',key:'students_'+k,value:v})},()=>({list:STU[k]||[]}))}
-function setAbs(k,a){if(canW===false)return;if(!PD){msg='اختر الحصة أولًا';R();return}const lw=lockWhy(k);if(lw){msg='🔒 '+lw;R();return}const d=D,p=PD,kk=ak(k,p);ABS[kk]=a;wr('a'+d+kk,{set:v=>put(Object.assign({action:'abs'},v))},()=>{const q=k.split('_'),L=STU[k]||[],ids=ABS[kk]||[],st=new Set(ids);return{date:d,key:kk,period:p,ids,grade:gnm(q[0]),cls:+q[1],total:L.length,names:L.filter(x=>st.has(x.id)).map(x=>x.name)}});R()}
-function tg(id){const a=(ABS[ak(K)]||[]).slice(),i=a.indexOf(id);i>=0?a.splice(i,1):a.push(id);setAbs(K,a)}
+function setAbs(k,a){if(canW===false){msg='صلاحيتك عرض فقط، لا يمكنك رصد الغياب';R();return}if(!PD){msg='اختر الحصة أولًا';R();return}const lw=lockWhy(k);if(lw){msg='🔒 '+lw;R();return}const d=D,p=PD,kk=ak(k,p);ABS[kk]=a;wr('a'+d+kk,{set:v=>put(Object.assign({action:'abs'},v))},()=>{const q=k.split('_'),L=STU[k]||[],ids=ABS[kk]||[],st=new Set(ids);return{date:d,key:kk,period:p,ids,grade:gnm(q[0]),cls:+q[1],total:L.length,names:L.filter(x=>st.has(x.id)).map(x=>x.name)}});R()}
+function tg(id){STK='';const a=(ABS[ak(K)]||[]).slice(),i=a.indexOf(id);i>=0?a.splice(i,1):a.push(id);setAbs(K,a)}
 function setD(v){D=v||td();K=null;subAbs();R()}
 function sh(n){const d=new Date(D+'T12:00:00');d.setDate(d.getDate()+n);setD(fmt(d))}
 function dr(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.type!=='date'){dirty=1;return}R()}
@@ -334,10 +334,11 @@ const LL=STU[K]||[];if(LL.length)h+=`<div class="bar"><button onclick="selAll()"
 LL.forEach((s,i)=>{h+=`<div class="row"><input type="checkbox" class="cb" ${SEL.has(s.id)?'checked':''} onchange="sel('${s.id}')"><span class="mu" style="min-width:24px;padding-top:9px">${i+1}</span><input value="${esc(s.name)}" onchange="rn('${s.id}',this.value)"><button class="d" onclick="dl('${s.id}')">${pend==='s'+s.id?'تأكيد؟':'حذف'}</button></div>`})}
 else h+='<div class="mu">اختر فصلًا لإضافة الطلاب وتعديلهم.</div>';
 return h+'</div>'+impCard()+qrCard()+pwCard()}
-function sel(id){pend='';SEL.has(id)?SEL.delete(id):SEL.add(id);R()}
+function sel(id){pend='';STK='';SEL.has(id)?SEL.delete(id):SEL.add(id);R()}
 function selAll(){pend='';const L=STU[K]||[];if(SEL.size==L.length)SEL.clear();else L.forEach(s=>SEL.add(s.id));R()}
 let LMS='',LMT=0,TT=0;function toast(m){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.innerHTML=m;t.classList.add('on');clearTimeout(TT);TT=setTimeout(()=>t.classList.remove('on'),6000)}
-function bulk(v){if(!SEL.size){msg='حدد طلابًا أولًا';R();return}const a=new Set(ABS[ak(K)]||[]);SEL.forEach(id=>v?a.add(id):a.delete(id));SEL.clear();SM=0;setAbs(K,[...a])}
+function savePre(k){if(canW===false)return'صلاحيتك عرض فقط، لا يمكنك رصد الغياب';if(!PD)return'اختر الحصة أولًا';const lw=lockWhy(k);return lw?'🔒 '+lw:''}
+function bulk(v){if(!SEL.size){STK='';msg='حدد طلابًا أولًا';R();return}const pre=savePre(K);if(pre){STK=pre;msg=pre;R();return}STK='';const a=new Set(ABS[ak(K)]||[]);SEL.forEach(id=>v?a.add(id):a.delete(id));SEL.clear();SM=0;setAbs(K,[...a])}
 function delSel(){if(!SEL.size){msg='حدد طلابًا أولًا';R();return}if(pend!=='ds'){pend='ds';R();return}pend='';STU[K]=(STU[K]||[]).filter(x=>!SEL.has(x.id));SEL.clear();sw(K);R()}
 const PCSS='.pgb{page-break-after:always;padding:6px 4px}.pgb:last-child{page-break-after:auto}.ph{display:flex;align-items:center;gap:12px;border-bottom:2px solid #333;padding-bottom:8px;margin-bottom:12px}.ph img{width:64px;height:64px;object-fit:contain}.pt{font-size:20px;font-weight:700}.ptb{width:100%;border-collapse:collapse;font-size:13px}.ptb th,.ptb td{border:1px solid #888;padding:6px;text-align:center}.ptb th{background:#eee}.ptb td{background:#fff}.ptb td.n{text-align:start;white-space:normal;overflow-wrap:anywhere;line-height:1.8;font-size:14px}.ptb tr.cl td{background:#e8e8e8;font-weight:700;text-align:start}.ptb tr{page-break-inside:avoid}.ptb tr.tot td{font-weight:700;background:#f3f3f3}.cbk{margin-bottom:14px;page-break-inside:avoid;break-inside:avoid}.ct{font-size:17px;font-weight:700;margin:0 0 6px}.ng{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:22px;row-gap:3px;font-size:13px;line-height:1.7}.ng span{padding:0 2px;border-bottom:1px dotted #aaa}.sg{margin-top:28px;display:flex;justify-content:space-between;font-size:14px}';
 function nmLines(names,max,per){per=per||3;const L=[];let cur=[],len=0;names.forEach(n=>{const add=(cur.length?2:0)+n.length;if(cur.length&&(cur.length>=per||len+add>max)){L.push(cur);cur=[];len=0}cur.push(n);len+=(cur.length>1?2:0)+n.length});if(cur.length)L.push(cur);return L.map((a,i)=>a.join('، ')+(i<L.length-1?'،':''))}
@@ -373,11 +374,11 @@ document.addEventListener('click',e=>{if(e.target.closest('button'))burst(e.clie
 function R(){const a=document.getElementById('app');
 if(!ready){return}
 const tb=document.querySelector('.tabs');if(!URL_){tb.style.display='none';a.innerHTML=(msg?`<div class="msg">${msg}</div>`:'')+vConn()+instCard();msg='';return}if(GATE){tb.style.display='none';a.innerHTML=(msg?`<div class="msg">${msg}</div>`:'')+vGate()+instCard();msg='';return}tb.style.display='';
-if(K!==LK){SEL.clear();SM=0;LK=K}
+if(K!==LK){SEL.clear();SM=0;LK=K;STK=''}
 if(T=='man'&&!isAdmin)T='entry';if(T=='rep'&&!canStat())T='entry';if(T=='conn'&&!isAdmin)T='entry';
 const C0=cfg(),lgo=document.getElementById('lg');document.getElementById('ttl').textContent=C0.school||'📋 إحصائية الغياب اليومي';document.getElementById('sub').textContent=C0.school?'إحصائية الغياب اليومي'+(C0.principal?' — مدير المدرسة: '+C0.principal:''):'';if(C0.logo){lgo.src=C0.logo;lgo.hidden=false}else lgo.hidden=true;
 const body=T=='entry'?vEntry():T=='rep'?vRep():T=='conn'?vConn():vMan();
-if(msg){LMS=msg;LMT=Date.now();toast(msg)}const shown=msg||(Date.now()-LMT<6000?LMS:'');a.innerHTML=(shown?`<div class="msg">${shown}</div>`:'')+body;msg='';
+if(msg){LMS=msg;LMT=Date.now();toast(msg)}const shown=msg||STK||(Date.now()-LMT<6000?LMS:'');a.innerHTML=(shown?`<div class="msg">${shown}</div>`:'')+body;msg='';
 ['entry','rep','man','conn'].forEach(x=>{const b=document.getElementById('t-'+x);b.className=x==T?'on':'';b.style.display=(x=='man'||x=='conn')?(isAdmin?'':'none'):(x=='rep'?(canStat()?'':'none'):'')});
 if(T=='rep'){const s=stats();if(s.cc>0&&s.rc==s.cc&&!conf[D]){conf[D]=1;burst(innerWidth/2,innerHeight/3,['🎉','✨','🎊','⭐','💜'],26,170)}}}
 init();
